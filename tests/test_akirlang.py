@@ -1,0 +1,168 @@
+"""Tests for AkiraLang v0.1 (T01-T20 from GeistRank t/57 Round 1)
+plus the L1 sugar tests T21-T22 (Round 2).
+
+Run: python3 -m pytest tests/ -q
+The CLI is exercised through `python3 -m akirlang` so the exact
+error format and exit codes are covered, not just the internals.
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+EXAMPLES = ROOT / "examples"
+
+CORE = {
+    ">": "ひぃ～",
+    "<": "はぅ～",
+    "+": "偉勲！",
+    "-": "アンチクビ",
+    ".": "俺の全てを見てくれ",
+    ",": "究極の個人情報だぜ？",
+    "[": "何度もリピートして見てくれ",
+    "]": "今更手遅れだから",
+}
+
+
+def bf_to_akira(bf):
+    return "\n".join(CORE[c] for c in bf) + "\n"
+
+
+def run_cli(args, inp=b"", cwd=None):
+    env = {"PYTHONPATH": str(SRC), "PATH": "/usr/bin:/bin"}
+    return subprocess.run(
+        [sys.executable, "-m", "akirlang", *args],
+        input=inp, capture_output=True, env=env, cwd=cwd or ROOT,
+    )
+
+
+def run_prog(bf, inp=b"", extra=None):
+    import tempfile, os
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".akira", delete=False, encoding="utf-8"
+    ) as f:
+        f.write(bf_to_akira(bf))
+        path = f.name
+    try:
+        return run_cli(["run", *(extra or []), path], inp=inp)
+    finally:
+        os.unlink(path)
+
+
+def test_cat(tmp_path):
+    r = run_cli(["run", str(EXAMPLES / "cat.akira")], inp=b"AB")
+    assert r.returncode == 0 and r.stdout == b"AB"
+
+
+def test_cat_empty():
+    r = run_cli(["run", str(EXAMPLES / "cat.akira")], inp=b"")
+    assert r.returncode == 0 and r.stdout == b""
+
+
+def test_cat_nul_stops():
+    r = run_cli(["run", str(EXAMPLES / "cat.akira")], inp=b"A\x00B")
+    assert r.returncode == 0 and r.stdout == b"A"
+
+
+def test_exclamation_demo():
+    r = run_cli(["run", str(EXAMPLES / "exclamation.akira")])
+    assert r.returncode == 0 and r.stdout == b"!"
+
+
+def test_exclamation3_demo_l1():
+    # Banner line enables the L1 alias layer; banner goes to stderr.
+    r = run_cli(["run", str(EXAMPLES / "exclamation3.akira")])
+    assert r.returncode == 0 and r.stdout == b"!!!"
+    assert "今日も俺、恥ずかしい姿いっぱい晒すよ？".encode() in r.stderr
+
+
+def test_empty_program():
+    r = run_prog("")
+    assert r.returncode == 0 and r.stdout == b""
+
+
+def test_wrap_255_to_0():
+    r = run_prog("+" * 255 + ".+.")
+    assert r.returncode == 0 and r.stdout == b"\xff\x00"
+
+
+def test_wrap_0_to_255():
+    r = run_prog("-.")
+    assert r.returncode == 0 and r.stdout == b"\xff"
+
+
+def test_nested_loop_6():
+    r = run_prog("++[>+++<-]>.")
+    assert r.returncode == 0 and r.stdout == b"\x06"
+
+
+def test_tape_grows_both_ways():
+    r = run_prog("<+.>>+.")
+    assert r.returncode == 0 and r.stdout == b"\x01\x01"
+
+
+def test_eof_is_zero():
+    r = run_prog(",.")
+    assert r.returncode == 0 and r.stdout == b"\x00"
+
+
+def test_unclosed_loop_reports_inner():
+    # "[[.]": the inner [ is closed by ], so the remaining unclosed
+    # loop is the outer one on line 1. (The thread's T14 wording
+    # "inner" is inconsistent here; the rule is "innermost remaining".)
+    r = run_prog("[[.]")
+    assert r.returncode == 2
+    assert b":1:1:" in r.stderr
+    # With no closing ] at all, the innermost opened [ (line 2) is reported.
+    r2 = run_prog("[[.")
+    assert r2.returncode == 2 and b":2:1:" in r2.stderr
+
+
+def test_unmatched_close():
+    r = run_prog("]")
+    assert r.returncode == 2
+
+
+def test_undefined_wave_dash_variant():
+    import tempfile, os
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".akira", delete=False, encoding="utf-8"
+    ) as f:
+        f.write("ひぃ〜\n")  # U+301C, not U+FF5E
+        path = f.name
+    try:
+        r = run_cli(["run", path])
+    finally:
+        os.unlink(path)
+    assert r.returncode == 2 and r.stdout == b""
+
+
+def test_check_reports_count():
+    r = run_cli(["check", str(EXAMPLES / "exclamation.akira")])
+    assert r.returncode == 0 and r.stdout.strip() == "ok: 21命令".encode()
+
+
+def test_step_limit():
+    r = run_prog("+[.]", extra=["--max-steps", "100"])
+    assert r.returncode == 3
+
+
+def test_version():
+    r = run_cli(["--version"])
+    assert r.returncode == 0 and r.stdout.strip() == b"akirlang 0.1.0"
+
+
+def test_alias_without_banner_is_error():
+    import tempfile, os
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".akira", delete=False, encoding="utf-8"
+    ) as f:
+        f.write("俺の彼氏は、この俺\n")
+        path = f.name
+    try:
+        r = run_cli(["run", path])
+    finally:
+        os.unlink(path)
+    assert r.returncode == 2

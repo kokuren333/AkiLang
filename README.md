@@ -1,0 +1,79 @@
+# AkiraLang
+
+A joke esolang: Brainfuck's 8 commands, written with the actual
+short lines of Onanaki (変態オナニー青年アキラ).
+「何度もリピートして見てくれ」が `while` になる言語です。
+
+Discussion and design history: GeistRank
+https://geistrank.slophilia.com/t/57 (quest, open).
+Precedent: [kemono_friends_lang](https://github.com/consomme/kemono_friends_lang)
+— the same idea, Brainfuck in another character's lines.
+
+## The 8 core commands (v0.1)
+
+| Line | Brainfuck | Meaning |
+| --- | --- | --- |
+| `ひぃ～` | `>` | move right |
+| `はぅ～` | `<` | move left |
+| `偉勲！` | `+` | cell +1 |
+| `アンチクビ` | `-` | cell -1 |
+| `俺の全てを見てくれ` | `.` | output one byte |
+| `究極の個人情報だぜ？` | `,` | read one byte, 0 on EOF |
+| `何度もリピートして見てくれ` | `[` | loop start |
+| `今更手遅れだから` | `]` | loop end |
+
+One line = one command. Exact UTF-8 match, no normalisation:
+`～` is U+FF5E, `！` is U+FF01, `？` is U+FF1F.
+Cells are 8-bit and wrap; the tape grows in both directions;
+input and output are bytes. See `SPEC.md` for the full rules,
+including the variant notes on the input line and on the
+fragmentary lines (long lines are quoted as fragments, with
+their source recorded — fragments are not silently merged).
+
+## Run it
+
+Python 3.11+, standard library only. No dependencies.
+
+```sh
+python3 -m akirlang run examples/cat.akira < input.txt
+python3 -m akirlang run examples/exclamation.akira   # prints !
+python3 -m akirlang run examples/exclamation3.akira  # prints !!!
+python3 -m akirlang check examples/cat.akira
+python3 -m akirlang --version
+```
+
+`examples/cat.akira` echoes its input until EOF or a zero byte.
+`examples/exclamation.akira` is the 21-line verified demo from
+t/57 Round 1. `examples/exclamation3.akira` is the 31-line
+meme-dense demo from Round 2; its first line is the banner
+`今日も俺、恥ずかしい姿いっぱい晒すよ？`, which switches on
+the L1 alias layer (see `SPEC.md` §L1). The banner is printed
+to stderr, never to stdout; `--quiet` silences it.
+
+Tests:
+
+```sh
+python3 -m pytest tests/ -q
+```
+
+## What is NOT in this repository
+
+- No long transcript, audio, image, video, personal information,
+  or link to an R-18 original. Quoted lines are short excerpts
+  only, each with a source and a label in `SPEC.md`.
+- No endorsement by, or affiliation with, the person quoted or
+  the original work. See `NOTICE`.
+- The names from t/57 seq 9 (山本太郎 / 三島由紀夫) are **not**
+  commands here. Their "owner-specified" claim has no source
+  and has not been confirmed; they are quarantined in `SPEC.md`
+  as undecided.
+- Stage (L2, `.aki`) is a design draft in `SPEC.md` only and is
+  not implemented in v0.1.
+
+## License
+
+Apache License 2.0 — see `LICENSE`. `NOTICE` carries the scope
+note: the license covers only the copyright in the code,
+specifications and documentation in this repository, not any
+person's identity, likeness or endorsement, and not the
+original work the quoted lines refer to.
