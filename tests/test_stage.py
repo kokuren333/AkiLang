@@ -64,6 +64,64 @@ class StageCli(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(result.stdout, b"")
 
+    def test_fixed_frame_timeline_aba_raster_order(self):
+        clips = [{"id": clip_id, "text": rgb} for clip_id, rgb in
+                 (("a", "#EE0000"), ("b", "#0022FF"))]
+        # Two replays move the cursor to 250 and 500, then a select replaces
+        # the last replay at the same time. This exercises collision ordering.
+        ir = dict(version=1, commit=True, clips=clips, replay=[
+            dict(id="a", count=2, spacing_ms=250),
+            dict(id="b", count=2, spacing_ms=250),
+            dict(id="a", count=1)])
+        def render():
+            r = self.run_stage(json.dumps(ir), "--json", "--frames", "--fps", "8/2", "--duration-ms", "750")
+            self.assertEqual((r.returncode, r.stderr), (0, b""))
+            with zipfile.ZipFile(io.BytesIO(r.stdout)) as a:
+                m = json.loads(a.read("manifest.json"))
+                pixels = [a.read(m["frames"][span["id"]])[-3:]
+                          for span in m["timeline"]["frame_ranges"]
+                          for _ in range(span["start_frame"], span["end_frame"])]
+                return m, pixels
+        m, pixels = render()
+        self.assertEqual((m["version"], m["timeline"]["frame_count"]), (2, 3))
+        self.assertEqual(m["timeline"]["fps"], dict(numerator=4, denominator=1))
+        self.assertEqual(pixels, [bytes.fromhex(c) for c in ["EE0000", "0022FF", "EE0000"]])
+        clips[0]["text"] = "#00AA00"
+        edited, edited_pixels = render()
+        self.assertEqual(edited, m)
+        self.assertEqual([i for i, (a, b) in enumerate(zip(pixels, edited_pixels)) if a != b], [0, 2])
+
+    def test_fixed_frame_timeline_ntsc_and_unsampled_events(self):
+        clips = [dict(id=key, text="#000000") for key in "abc"]
+        ir = dict(version=1, commit=True, clips=clips, replay=[
+            dict(id="a", count=2, spacing_ms=1001),
+            dict(id="b", count=2, spacing_ms=98),
+            dict(id="c", count=1)])
+        r = self.run_stage(json.dumps(ir), "--json", "--frames", "--fps", "30000/1001",
+                           "--duration-ms", "1100")
+        self.assertEqual((r.returncode, r.stderr), (0, b""))
+        with zipfile.ZipFile(io.BytesIO(r.stdout)) as a:
+            m = json.loads(a.read("manifest.json"))
+        self.assertEqual(m["events"][-1], dict(id="c", at_ms=1099))
+        self.assertEqual(m["timeline"]["frame_count"], 33)
+        self.assertEqual(m["timeline"]["frame_ranges"], [
+            dict(id="a", start_frame=0, end_frame=30), dict(id="b", start_frame=30, end_frame=33)])
+
+    def test_fixed_frame_invalid_options_do_not_write(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "examples/stage-frames.aki").read_text(encoding="utf-8")
+        for args in (
+            ("--frames", "--fps", "4/1"), ("--frames", "--duration-ms", "750"),
+            ("--fps", "4/1", "--duration-ms", "750"),
+            ("--frames", "--fps", "4/0", "--duration-ms", "750"),
+            ("--frames", "--fps", "241/1", "--duration-ms", "750"),
+            ("--frames", "--fps", "4/1", "--duration-ms", "500"),
+        ):
+            with self.subTest(args=args):
+                r = self.run_stage(source, *args)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertEqual(r.stdout, b"")
+
     def test_same_content_but_distinct_scene(self):
         r = self.run_stage(self.source)
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "本番の一言\n".encode() * 3, b""))
