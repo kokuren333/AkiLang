@@ -2,6 +2,7 @@
 
     akilang run foo.aki [--max-steps N] [--quiet]
     akilang check foo.aki
+    akilang compile foo.aki [-o out.aki1]
     akilang --version
 
 --mad remains accepted as a no-op for old command lines.
@@ -12,9 +13,13 @@ The banner line, when present, is printed to stderr (never stdout),
 unless --quiet is given.
 """
 
+import argparse
+from pathlib import Path
 import sys
+from tempfile import NamedTemporaryFile
 
 from . import __version__
+from .bytecode import encode
 from .errors import AkiraError
 from .interpreter import MAX_STEPS, run
 from .lexer import SOURCE_LIMIT, read_lines
@@ -36,8 +41,48 @@ def _load(filename):
     return ops, jumps, sugar
 
 
+def _write_bytecode(filename, output, blob):
+    if output in (None, "-"):
+        sys.stdout.buffer.write(blob)
+        sys.stdout.buffer.flush()
+        return
+    destination = Path(output)
+    if destination.resolve() == Path(filename).resolve():
+        raise AkiraError(filename, 0, 0, "ソースと出力先を同じにできません")
+    temporary = None
+    try:
+        with NamedTemporaryFile(mode="wb", dir=destination.parent,
+                                prefix=".aki-compile-", delete=False) as f:
+            temporary = Path(f.name)
+            f.write(blob)
+        temporary.replace(destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def _compile_cli(argv):
+    parser = argparse.ArgumentParser(prog="akilang compile")
+    parser.add_argument("file")
+    parser.add_argument("-o", "--output", help="bytecode path; default: stdout")
+    args = parser.parse_args(argv)
+    try:
+        ops, jumps, _sugar = _load(args.file)
+        _write_bytecode(args.file, args.output, encode(ops, jumps))
+    except AkiraError as exc:
+        print(exc.format(), file=sys.stderr)
+        return exc.code
+    except (OSError, RuntimeError) as exc:
+        print(AkiraError(args.file, 0, 0, f"バイトコードを書けません: {exc}").format(),
+              file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "compile":
+        return _compile_cli(argv[1:])
     if argv == ["--version"]:
         print(f"akilang {__version__}")
         return 0
@@ -53,7 +98,7 @@ def main(argv=None):
                 try:
                     max_steps = int(args[i + 1])
                 except ValueError:
-                    print("usage: akilang (run|check) <file>", file=sys.stderr)
+                    print("usage: akilang (run|check|compile) <file>", file=sys.stderr)
                     return 2
                 if not 1 <= max_steps <= MAX_STEPS:
                     print(f"--max-steps は1～{MAX_STEPS}で指定してください", file=sys.stderr)
@@ -69,7 +114,7 @@ def main(argv=None):
                 files.append(args[i])
                 i += 1
         if len(files) != 1:
-            print("usage: akilang (run|check) <file>", file=sys.stderr)
+            print("usage: akilang (run|check|compile) <file>", file=sys.stderr)
             return 2
         filename = files[0]
         try:
@@ -89,7 +134,7 @@ def main(argv=None):
             print(AkiraError(filename, 0, 0, f"標準I/O: {exc}", code=3).format(),
                   file=sys.stderr)
             return 3
-    print("usage: akilang (run|check) <file>", file=sys.stderr)
+    print("usage: akilang (run|check|compile) <file>", file=sys.stderr)
     return 2
 
 
