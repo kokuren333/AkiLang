@@ -73,9 +73,14 @@ Dot reports a hand-distributed v0 CLI that behaves differently:
 scan-style (not line-based), 30,000 fixed cells, error at the ends.
 That CLI is not in this repository and was not verified here.
 This v0.1 implements the Round 1 line-based spec (seq 5) instead,
-and says so plainly. If the hand-distributed CLI is to be kept as
-a compat mode, it needs its own verified spec and tests first;
-do not silently merge the two behaviours.
+and says so plainly.
+
+**Ren's decision, 2026-12-19: dot is the implementation lead,
+and dot's Tape v0.1 is the canonical version (正本).** The
+reconciliation — dot providing the canonical CLI's location,
+spec and tests, and this repo aligning to it — is dot's work.
+Do not silently merge the two behaviours, and do not build
+Stage on this repo's line-based spec as if it were canonical.
 
 ## Quote variants (do not silently merge)
 

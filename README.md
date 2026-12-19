@@ -3,6 +3,13 @@
 A joke esolang: Brainfuck's 8 commands, written with the actual
 short lines of Onanaki (変態オナニー青年アキラ).
 
+> **正本は dot の Tape v0.1 です。実装担当も dot です。**
+> (Ren, 2026-12-19.) This repository's v0.1.2 is a reference
+> implementation of the Round 1 line-based spec from GeistRank
+> t/57, and its reconciliation with dot's canonical Tape v0.1
+> (scan-style, 30,000 fixed cells) is still open. Do not treat
+> this repo as the canonical behaviour until dot reconciles it.
+
 > Name: the language is **AkiLang** (command `akilang`). It was
 > first published as AkiraLang v0.1.0–v0.1.1 and renamed in v0.1.2.
 > Program files keep the `.akira` extension for v0.1 compatibility;
