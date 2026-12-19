@@ -1,31 +1,23 @@
-"""Loop matching for AkiLang: stack-based, done before execution."""
-
+"""Resolve loop jumps before executing any input or output."""
 from .errors import AkiraError
 
 
-def build_jumps(ops, filename):
-    """Return {open_index: close_index, close_index: open_index}.
-
-    Reports only the first error found.
-    """
+def compile_ops(tokens, filename):
+    code = []
     jumps = {}
     stack = []
-    for idx, (op, lineno) in enumerate(ops):
+    for op, line, col in tokens:
+        idx = len(code)
+        code.append((op, line, col))
         if op == "[":
-            stack.append((idx, lineno))
+            stack.append((idx, line, col))
         elif op == "]":
             if not stack:
-                raise AkiraError(filename, lineno, 1, "対応するループ開始がありません")
-            open_idx, _ = stack.pop()
-            jumps[open_idx] = idx
-            jumps[idx] = open_idx
+                raise AkiraError(filename, line, col, "対応するループ開始がありません")
+            start, _, _ = stack.pop()
+            jumps[start] = idx
+            jumps[idx] = start
     if stack:
-        # Innermost unclosed loop: the last one opened.
-        _, lineno = stack[-1]
-        raise AkiraError(
-            filename,
-            lineno,
-            1,
-            "ループが閉じられていません（対応する「今更手遅れだから」がありません）",
-        )
-    return jumps
+        _, line, col = stack[-1]
+        raise AkiraError(filename, line, col, "ループが閉じていません")
+    return code, jumps

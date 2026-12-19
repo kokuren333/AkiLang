@@ -1,11 +1,10 @@
 """CLI for AkiLang.
 
-    akilang run foo.akira [--max-steps N] [--quiet] [--mad]
-    akilang check foo.akira [--mad]
+    akilang run foo.aki [--max-steps N] [--quiet]
+    akilang check foo.aki
     akilang --version
 
---mad enables the opt-in [MAD] move aliases: 山本太郎 = right,
-三島由紀夫 = left. Without it those lines are undefined lines.
+--mad remains accepted as a no-op for old command lines.
 
 Exit codes: 0 success, 2 compile/file/usage error, 3 runtime error.
 Errors go to stderr as: error: <file>:<line>:<col>: <message>
@@ -17,23 +16,23 @@ import sys
 
 from . import __version__
 from .errors import AkiraError
-from .interpreter import run
-from .lexer import read_lines
-from .parser import build_jumps
-from .sugar import BANNER, resolve
+from .interpreter import MAX_STEPS, run
+from .lexer import SOURCE_LIMIT, read_lines
+from .parser import compile_ops
+from .sugar import BANNER, tokenize
 
 
-def _load(filename, mad=False):
+def _load(filename):
     try:
         with open(filename, "rb") as f:
-            source = f.read()
+            source = f.read(SOURCE_LIMIT + 1)
     except FileNotFoundError:
         raise AkiraError(filename, 0, 0, "ファイルが見つかりません")
     except OSError as exc:
         raise AkiraError(filename, 0, 0, f"ファイルが読めません: {exc}")
     lines = read_lines(source, filename)
-    ops, sugar = resolve(lines, filename, mad=mad)
-    jumps = build_jumps(ops, filename)
+    tokens, sugar = tokenize(lines, filename)
+    ops, jumps = compile_ops(tokens, filename)
     return ops, jumps, sugar
 
 
@@ -47,7 +46,6 @@ def main(argv=None):
         args = argv[1:]
         max_steps = None
         quiet = False
-        mad = False
         files = []
         i = 0
         while i < len(args):
@@ -55,43 +53,43 @@ def main(argv=None):
                 try:
                     max_steps = int(args[i + 1])
                 except ValueError:
-                    print("usage: akilang (run|check) <file.akira>", file=sys.stderr)
+                    print("usage: akilang (run|check) <file>", file=sys.stderr)
+                    return 2
+                if not 1 <= max_steps <= MAX_STEPS:
+                    print(f"--max-steps は1～{MAX_STEPS}で指定してください", file=sys.stderr)
                     return 2
                 i += 2
             elif args[i] == "--quiet":
                 quiet = True
                 i += 1
             elif args[i] == "--mad":
-                mad = True
+                pass  # Retained for old command lines; directions are always enabled.
                 i += 1
             else:
                 files.append(args[i])
                 i += 1
         if len(files) != 1:
-            print("usage: akilang (run|check) <file.akira>", file=sys.stderr)
+            print("usage: akilang (run|check) <file>", file=sys.stderr)
             return 2
         filename = files[0]
         try:
             kwargs = {} if max_steps is None else {"max_steps": max_steps}
-            ops, jumps, sugar = _load(filename, mad=mad)
+            ops, jumps, sugar = _load(filename)
             if command == "check":
                 print(f"ok: {len(ops)}命令")
                 return 0
             if sugar and not quiet:
                 print(BANNER, file=sys.stderr)
-            # Only consume stdin when the program actually reads input,
-            # so `run` on a program with no `,` does not block on a tty.
-            stdin_bytes = (
-                sys.stdin.buffer.read() if any(op == "," for op, _ in ops) else b""
-            )
-            out = run(ops, jumps, stdin_bytes, filename, **kwargs)
-            sys.stdout.buffer.write(out)
-            sys.stdout.buffer.flush()
+            run(ops, jumps, sys.stdin.buffer, sys.stdout.buffer, filename, **kwargs)
             return 0
         except AkiraError as exc:
             print(exc.format(), file=sys.stderr)
             return exc.code
-    print("usage: akilang (run|check) <file.akira>", file=sys.stderr)
+        except OSError as exc:
+            print(AkiraError(filename, 0, 0, f"標準I/O: {exc}", code=3).format(),
+                  file=sys.stderr)
+            return 3
+    print("usage: akilang (run|check) <file>", file=sys.stderr)
     return 2
 
 
