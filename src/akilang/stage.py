@@ -174,7 +174,9 @@ def main(argv):
     p = argparse.ArgumentParser(prog="akilang stage")
     p.add_argument("file")
     p.add_argument("--json", action="store_true", help="Stageの機械向け中間表現JSONを読む（語録ソースではない）")
-    p.add_argument("--dry-run", action="store_true", help="公開前のID・時刻だけをJSONで返す")
+    output = p.add_mutually_exclusive_group()
+    output.add_argument("--dry-run", action="store_true", help="公開前のID・時刻だけをJSONで返す")
+    output.add_argument("--frames", action="store_true", help="RGBフレーム試験用ZIPを標準出力に書く")
     args = p.parse_args(argv)
     try:
         try:
@@ -192,6 +194,10 @@ def main(argv):
                       for s in spans for i in range(s.count)]
             print(json.dumps({"version": 1, "count": count, "events": events},
                              separators=(",", ":")))
+        elif args.frames:
+            from .frames import bundle
+            sys.stdout.buffer.write(bundle(bodies, spans, lambda msg: _err(args.file, 0, msg)))
+            sys.stdout.buffer.flush()
         else:
             for span in spans:
                 for _ in range(span.count):

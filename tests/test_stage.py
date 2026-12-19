@@ -1,4 +1,5 @@
 """Exercise Stage through the actual Python CLI, against both forms."""
+import io
 import json
 import os
 from pathlib import Path
@@ -6,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 
 class StageCli(unittest.TestCase):
@@ -30,6 +32,37 @@ class StageCli(unittest.TestCase):
     @classmethod
     def encode(cls, value):
         return cls.bits("".join(format(x, "08b") for x in value.encode("utf-8")))
+
+    def test_frame_archive_parity_and_edit_scope(self):
+        root = Path(__file__).resolve().parents[1]
+        human = (root / "examples/stage-frames.aki").read_text(encoding="utf-8")
+        typed = (root / "examples/stage-frames.json").read_text(encoding="utf-8")
+        main = self.run_stage(human, "--frames")
+        pretty = self.run_stage(typed, "--json", "--frames")
+        self.assertEqual((main.returncode, main.stderr), (0, b""))
+        self.assertEqual((pretty.returncode, pretty.stdout), (0, main.stdout))
+        self.assertEqual(self.run_stage(human, "--frames").stdout, main.stdout)
+        edited = self.run_stage(typed.replace("#E41F2D", "#001100"), "--json", "--frames")
+        self.assertEqual(edited.returncode, 0)
+        with zipfile.ZipFile(io.BytesIO(main.stdout)) as a, zipfile.ZipFile(io.BytesIO(edited.stdout)) as b:
+            self.assertEqual(a.namelist(), ["manifest.json", "frames/scene-a.ppm", "frames/scene-b.ppm"])
+            m = json.loads(a.read("manifest.json"))
+            self.assertEqual(m["events"], [dict(id=i, at_ms=t) for i, t in [
+                ("scene-a", 0), ("scene-a", 250), ("scene-b", 250),
+                ("scene-a", 250), ("scene-a", 500)]])
+            self.assertEqual(a.read("frames/scene-a.ppm"), b"P6\n16 16\n255\n" + bytes.fromhex("e41f2d") * 256)
+            self.assertEqual([p for p in a.namelist() if a.read(p) != b.read(p)], ["frames/scene-a.ppm"])
+
+    def test_invalid_frame_plan_never_writes_partial_archive(self):
+        root = Path(__file__).resolve().parents[1]
+        typed = (root / "examples/stage-frames.json").read_text(encoding="utf-8")
+        for source, flags in (
+            (typed.replace("#276BE7", "invalid"), ("--json", "--frames")),
+            (typed, ("--json", "--frames", "--dry-run")),
+        ):
+            result = self.run_stage(source, *flags)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, b"")
 
     def test_same_content_but_distinct_scene(self):
         r = self.run_stage(self.source)

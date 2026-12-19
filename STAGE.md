@@ -34,3 +34,22 @@ python -m akilang stage --json --dry-run examples/stage.json
 - `--dry-run` は公開対象のID・論理時刻・件数だけをJSONで返し、本文は出さない。
 - 場面の本文は一度だけ保持し、各反復の計画にはID・回数・間隔・開始時刻を保持する。出力バイト数分の書き込みは必要。速度比較は未測定。
 - ソースと展開後出力は各1 MiB、全再生1万件、間隔360万msが上限。汎用の文字列操作・配列・関数・条件付きループ・差分編集はこの版にはない。
+
+## フレーム書き出し（最小試作）
+
+```sh
+python -m akilang stage --frames examples/stage-frames.aki > frames.zip
+python -m akilang stage --json --frames examples/stage-frames.json > frames-from-ir.zip
+```
+
+`--frames` は、公開場面の本文が厳密に RGB の `#RRGGBB` の場合に、
+16×16 の単色 PPM（P6、8 bit RGB）を場面IDごとに1枚書き出す試験用モード。
+RGBの値は既存の語録で符号化された**本文データ**で、語録ソースに新しい命令はない。
+ZIP の `manifest.json` には ID→PPM の対応と時刻順の参照が入る。同時刻の
+参照は元の記述順。同じ内容でも別IDなら別ファイルで、未選択の下書きは入らない。
+公開場面は256件まで。全体を検査してから、時刻を固定した非圧縮ZIPを標準出力へ書く。
+
+シーンAを4回、シーンBを1回参照する例では、PPMは2枚だけ。Aの色を編集して
+再実行すると、AのPPMだけが変わり、BのPPMとマニフェストはバイト一致する。
+これは成果物単位の差分であり、再実行で無変更クリップの描画を省略する
+永続キャッシュ、実時間再生、動画エンコードや性能向上を示すものではない。
