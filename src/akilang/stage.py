@@ -177,7 +177,12 @@ def main(argv):
     output = p.add_mutually_exclusive_group()
     output.add_argument("--dry-run", action="store_true", help="公開前のID・時刻だけをJSONで返す")
     output.add_argument("--frames", action="store_true", help="RGBフレーム試験用ZIPを標準出力に書く")
+    p.add_argument("--fps", metavar="P/Q", help="固定フレームレート（整数比）")
+    p.add_argument("--duration-ms", metavar="N", help="明示的な尺（ミリ秒、終了時刻を含まない）")
     args = p.parse_args(argv)
+    if args.fps is not None or args.duration_ms is not None:
+        if not args.frames or args.fps is None or args.duration_ms is None:
+            p.error("--fps と --duration-ms は --frames と共に指定してください")
     try:
         try:
             with open(args.file, "rb") as handle:
@@ -196,7 +201,8 @@ def main(argv):
                              separators=(",", ":")))
         elif args.frames:
             from .frames import bundle
-            sys.stdout.buffer.write(bundle(bodies, spans, lambda msg: _err(args.file, 0, msg)))
+            sys.stdout.buffer.write(bundle(bodies, spans, lambda msg: _err(args.file, 0, msg),
+                                           fps=args.fps, duration_ms=args.duration_ms))
             sys.stdout.buffer.flush()
         else:
             for span in spans:
