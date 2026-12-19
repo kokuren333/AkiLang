@@ -14,9 +14,12 @@ ID = re.compile(r"[a-z][a-z0-9-]{0,63}", re.ASCII)
 ZERO = "ひぃ～"
 ONE = "はぅ～"
 FIELD = "偉勲！"
-RECORD = "究極の個人情報だぜ？"
+RECORD = "どんどん俺の恥ずかしい姿が記録されて"
+RECORD_ALIAS = "究極の個人情報だぜ？"
 SELECT = "今日も俺、恥ずかしい姿いっぱい晒すよ？"
-REPLAY = "もっこり もっこり"
+REPLAY = "またチンポコダンスを踊るぜ？"
+REPLAY_ALIAS = "もっこり もっこり"
+IF_EQUAL = "こんなものが、バラまかれたら"
 COMMIT = "俺の全てを見てくれ"
 
 
@@ -81,6 +84,25 @@ def _number(field, filename, line):
     return int(bits, 2)
 
 
+def _head(row, headers, filename, line):
+    for header in headers:
+        if row.startswith(header) and row[len(header):len(header)+1].isspace():
+            return header, row[len(header):].strip()
+    _err(filename, line, "Stageの命令は定義済みの語録と厳密に一致させてください")
+
+
+def _action(header, tail, filename, line, condition=None):
+    fields = tail.split(FIELD)
+    if header == SELECT and len(fields) == 1:
+        return line, _text(fields[0], filename, line, clip_id=True), 1, 0, condition
+    if header in (REPLAY, REPLAY_ALIAS) and len(fields) in (2, 3):
+        return (line, _text(fields[0], filename, line, clip_id=True),
+                _number(fields[1], filename, line),
+                _number(fields[2], filename, line) if len(fields) == 3 else 0,
+                condition)
+    _err(filename, line, "場面ID・回数・間隔の区切りが不正です")
+
+
 def _human(source, filename):
     """Parse quote-only Stage source. Literal contents never become opcodes."""
     clips, refs = [], []
@@ -94,27 +116,28 @@ def _human(source, filename):
         if row == COMMIT:
             committed = True
             continue
-        for header in (RECORD, SELECT, REPLAY):
-            if row.startswith(header) and row[len(header):len(header)+1].isspace():
-                break
-        else:
-            _err(filename, number, "Stageの命令は定義済みの語録と厳密に一致させてください")
-        fields = row[len(header):].strip().split(FIELD)
-        if header == RECORD and len(fields) == 2:
+        header, tail = _head(row, (RECORD, RECORD_ALIAS, SELECT, REPLAY, REPLAY_ALIAS, IF_EQUAL),
+                             filename, number)
+        if header in (RECORD, RECORD_ALIAS):
+            fields = tail.split(FIELD)
+            if len(fields) != 2:
+                _err(filename, number, "収録には場面IDと本文が必要です")
             if performing:
                 _err(filename, number, "下書きは選択や再生より前に記録してください")
             clips.append((number, _text(fields[0], filename, number, clip_id=True),
                           _text(fields[1], filename, number)))
-        elif header == SELECT and len(fields) == 1:
-            performing = True
-            refs.append((number, _text(fields[0], filename, number, clip_id=True), 1, 0))
-        elif header == REPLAY and len(fields) in (2, 3):
-            performing = True
-            refs.append((number, _text(fields[0], filename, number, clip_id=True),
-                         _number(fields[1], filename, number),
-                         _number(fields[2], filename, number) if len(fields) == 3 else 0))
         else:
-            _err(filename, number, "場面ID・本文・回数・間隔の区切りが不正です")
+            performing = True
+            condition = None
+            if header == IF_EQUAL:
+                fields = tail.split(FIELD, 2)
+                if len(fields) != 3:
+                    _err(filename, number, "条件には比較する2つの場面IDと一つの操作が必要です")
+                condition = tuple(_text(field, filename, number, clip_id=True)
+                                  for field in fields[:2])
+                header, tail = _head(fields[2].strip(), (SELECT, REPLAY, REPLAY_ALIAS),
+                                     filename, number)
+            refs.append(_action(header, tail, filename, number, condition))
     if not committed:
         _err(filename, 0, "最後に「俺の全てを見てくれ」が必要です")
     return clips, refs
@@ -136,9 +159,13 @@ def _typed(source, filename):
             _err(filename, 0, "clipsの各要素は id と text が必要です")
         clips.append((0, clip["id"], clip["text"]))
     for ref in doc["replay"]:
-        if type(ref) is not dict or set(ref) not in ({"id", "count"}, {"id", "count", "spacing_ms"}):
-            _err(filename, 0, "replayの各要素は id、count、任意の spacing_ms が必要です")
-        refs.append((0, ref["id"], ref["count"], ref.get("spacing_ms", 0)))
+        if (type(ref) is not dict or not {"id", "count"} <= ref.keys()
+                or not ref.keys() <= {"id", "count", "spacing_ms", "if_equal"}):
+            _err(filename, 0, "replayには id、count と、任意の spacing_ms、if_equal が指定できます")
+        condition = ref.get("if_equal")
+        if "if_equal" in ref and (type(condition) is not list or len(condition) != 2):
+            _err(filename, 0, "if_equalには比較する2つの場面IDが必要です")
+        refs.append((0, ref["id"], ref["count"], ref.get("spacing_ms", 0), condition))
     return clips, refs
 
 
@@ -149,24 +176,32 @@ def _plan(clips, refs, filename):
             _err(filename, line, "場面IDの形式が不正、または重複しています")
         if type(body) is not str:
             _err(filename, line, "場面の本文は文字列で指定してください")
-        # Store each body once and add a separating newline only when needed.
         try:
-            bodies[clip_id] = (body if body.endswith("\n") else body + "\n").encode("utf-8")
+            bodies[clip_id] = body.encode("utf-8")
         except UnicodeEncodeError:
             _err(filename, line, "場面の本文がUTF-8で表現できません")
     total_bytes = count_out = cursor = 0
-    for line, clip_id, count, spacing in refs:
+    for line, clip_id, count, spacing, condition in refs:
         if type(clip_id) is not str or clip_id not in bodies:
             _err(filename, line, "登録されていない場面IDです")
         if (type(count) is not int or not 1 <= count <= MAX_EVENTS
                 or type(spacing) is not int or not 0 <= spacing <= MAX_SPACING):
             _err(filename, line, "回数または間隔が範囲外です")
-        total_bytes += len(bodies[clip_id]) * count
+        if condition is not None:
+            if any(type(key) is not str or key not in bodies for key in condition):
+                _err(filename, line, "条件に登録されていない場面IDがあります")
+            if bodies[condition[0]] != bodies[condition[1]]:
+                continue
+        body = bodies[clip_id]
+        total_bytes += (len(body) + (not body.endswith(b"\n"))) * count
         count_out += count
         if count_out > MAX_EVENTS or total_bytes > MAX_OUTPUT:
             _err(filename, line, "公開出力が上限を超えます")
         spans.append(Span(clip_id, count, spacing, cursor))
         cursor += spacing * (count - 1)
+    for clip_id, body in bodies.items():
+        if not body.endswith(b"\n"):
+            bodies[clip_id] = body + b"\n"
     return bodies, spans, count_out
 
 

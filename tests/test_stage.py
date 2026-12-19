@@ -64,6 +64,34 @@ class StageCli(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(result.stdout, b"")
 
+    def test_canonical_conditional_source_and_ir(self):
+        source = (Path(__file__).resolve().parents[1] / "examples/stage-conditional.aki").read_text(encoding="utf-8")
+        ir = {"version": 1, "commit": True,
+              "clips": [{"id": key, "text": body} for key, body in
+                        [("a", "同じ"), ("b", "同じ"), ("c", "同じ\n")]],
+              "replay": [dict(id="a", count=2, spacing_ms=250, if_equal=["a", "b"]),
+                         dict(id="c", count=3, spacing_ms=500, if_equal=["a", "c"]),
+                         dict(id="b", count=1)]}
+        human = self.run_stage(source, "--dry-run")
+        typed = self.run_stage(json.dumps(ir), "--json", "--dry-run")
+        self.assertEqual((human.returncode, typed.returncode, human.stdout), (0, 0, typed.stdout))
+        self.assertEqual(json.loads(human.stdout)["events"],
+                         [dict(id="a", at_ms=0), dict(id="a", at_ms=250), dict(id="b", at_ms=250)])
+
+    def test_false_guard_validates_action_and_no_partial_output(self):
+        source = (Path(__file__).resolve().parents[1] / "examples/stage-conditional.aki").read_text(encoding="utf-8")
+        lines = source.splitlines()
+        for row in (
+            lines[4].replace("踊るぜ？ " + self.encode("c"), "踊るぜ？ " + self.encode("missing")),
+            lines[4].replace("バラまかれたら " + self.encode("a"), "バラまかれたら " + self.encode("missing")),
+            lines[4].replace("偉勲！ " + self.bits("11") + " ", "偉勲！ " + self.bits("0") + " "),
+            lines[4].replace("またチンポコダンスを踊るぜ？", "俺の全てを見てくれ"),
+        ):
+            with self.subTest(row=row):
+                result = self.run_stage("\n".join(lines[:4] + [row] + lines[5:]))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, b"")
+
     def test_same_content_but_distinct_scene(self):
         r = self.run_stage(self.source)
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "本番の一言\n".encode() * 3, b""))
