@@ -86,6 +86,9 @@ def main(argv=None):
     if argv == ["--version"]:
         print(f"akilang {__version__}")
         return 0
+    if argv and argv[0] == "stage":
+        from .stage import main as stage_main
+        return stage_main(argv[1:])
     if len(argv) >= 2 and argv[0] in ("run", "check"):
         command = argv[0]
         args = argv[1:]

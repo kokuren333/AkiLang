@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "clips": [
+    {
+      "id": "scene-a",
+      "text": "#E41F2D"
+    },
+    {
+      "id": "scene-b",
+      "text": "#276BE7"
+    },
+    {
+      "id": "draft",
+      "text": "未公開"
+    }
+  ],
+  "replay": [
+    {
+      "id": "scene-a",
+      "count": 2,
+      "spacing_ms": 250
+    },
+    {
+      "id": "scene-b",
+      "count": 1
+    },
+    {
+      "id": "scene-a",
+      "count": 2,
+      "spacing_ms": 250
+    }
+  ],
+  "commit": true
+}

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "clips": [
+    {
+      "id": "draft",
+      "text": "まだ出さない下書き"
+    },
+    {
+      "id": "clip-a",
+      "text": "本番の一言"
+    },
+    {
+      "id": "clip-b",
+      "text": "本番の一言"
+    }
+  ],
+  "replay": [
+    {
+      "id": "clip-b",
+      "count": 3,
+      "spacing_ms": 250
+    }
+  ],
+  "commit": true
+}

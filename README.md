@@ -84,3 +84,7 @@ note: the license covers only the copyright in the code,
 specifications and documentation in this repository, not any
 person's identity, likeness or endorsement, and not the
 original work the quoted lines refer to.
+
+### Stage（実験）
+
+語録だけで収録・選別する試験機能は [Stageの使い方](STAGE.md) を参照。機械向けのJSONはAkiLangソースとは別です。Tapeの run / check は変更しません。
