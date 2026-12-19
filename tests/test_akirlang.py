@@ -154,6 +154,21 @@ def test_version():
     assert r.returncode == 0 and r.stdout.strip() == b"akirlang 0.1.0"
 
 
+def test_mad_aliases_default_off():
+    r = run_cli(["run", str(EXAMPLES / "mad.akira")])
+    assert r.returncode == 2 and r.stdout == b""
+
+
+def test_mad_aliases_enabled():
+    r = run_cli(["run", "--mad", str(EXAMPLES / "mad.akira")])
+    assert r.returncode == 0 and r.stdout == b"\x01\x01"
+
+
+def test_mad_check_enabled():
+    r = run_cli(["check", "--mad", str(EXAMPLES / "mad.akira")])
+    assert r.returncode == 0 and r.stdout.strip() == "ok: 6命令".encode()
+
+
 def test_alias_without_banner_is_error():
     import tempfile, os
     with tempfile.NamedTemporaryFile(

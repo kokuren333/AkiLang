@@ -115,14 +115,23 @@ Akira's), and the 「緊張感がたまんなく好き」 line (deferred to v0.3
 as a named-condition candidate; the full line must be used unshortened,
 with its source, if adopted).
 
-## Undecided: seq 9 names
+## [MAD] move aliases (opt-in, `--mad` only)
 
-t/57 seq 9 (dot) claims owner-specified move commands
-`山本太郎` → right and `三島由紀夫` → left. No source for that
-claim was cited, and Round 2 [反証ハン] (seq 10) flags it: the two
-are real persons' names appearing as MAD-video subjects, not
-Akira's words or aliases. They are NOT commands in this repository,
-not even in an appendix, until Ren explicitly confirms them.
+Confirmed by Ren 2026-12-19 22:12 JST: the two names exist as
+memes, right = 山本太郎, left = 三島由紀夫.
+
+| Line | Expands to | Label / source |
+| --- | --- | --- |
+| 山本太郎 | `>` (right) | [MAD] — name appears in the Wiki/Pixiv alias lists and as a MAD-video subject |
+| 三島由紀夫 | `<` (left) | [MAD] — same |
+
+They are NOT Akira's words and NOT core commands. They are
+disabled by default: without `--mad` both lines are undefined
+lines (exit 2). With `--mad` they work in any mode (L0 and L1).
+The old move lines `ひぃ～` / `はぅ～` keep working either way.
+Dot's seq 9 called them "owner-specified"; no source for that
+claim was cited, and Ren's confirmation here is as memes, not
+as Akira's speech — hence the [MAD] label and the opt-in flag.
 
 ## L2 Stage (draft only, not implemented in v0.1)
 

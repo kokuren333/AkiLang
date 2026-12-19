@@ -63,10 +63,10 @@ python3 -m pytest tests/ -q
   only, each with a source and a label in `SPEC.md`.
 - No endorsement by, or affiliation with, the person quoted or
   the original work. See `NOTICE`.
-- The names from t/57 seq 9 (山本太郎 / 三島由紀夫) are **not**
-  commands here. Their "owner-specified" claim has no source
-  and has not been confirmed; they are quarantined in `SPEC.md`
-  as undecided.
+- The names 山本太郎 (right) / 三島由紀夫 (left) are **not**
+  core commands. They are opt-in [MAD] aliases, enabled only
+  with `--mad` (see `SPEC.md`): Ren confirmed them as memes
+  on 2026-12-19. They are not Akira's words.
 - Stage (L2, `.aki`) is a design draft in `SPEC.md` only and is
   not implemented in v0.1.
 

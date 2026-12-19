@@ -1,8 +1,11 @@
 """CLI for AkiraLang.
 
-    akirlang run foo.akira [--max-steps N] [--quiet]
-    akirlang check foo.akira
+    akirlang run foo.akira [--max-steps N] [--quiet] [--mad]
+    akirlang check foo.akira [--mad]
     akirlang --version
+
+--mad enables the opt-in [MAD] move aliases: 山本太郎 = right,
+三島由紀夫 = left. Without it those lines are undefined lines.
 
 Exit codes: 0 success, 2 compile/file/usage error, 3 runtime error.
 Errors go to stderr as: error: <file>:<line>:<col>: <message>
@@ -20,7 +23,7 @@ from .parser import build_jumps
 from .sugar import BANNER, resolve
 
 
-def _load(filename):
+def _load(filename, mad=False):
     try:
         with open(filename, "rb") as f:
             source = f.read()
@@ -29,7 +32,7 @@ def _load(filename):
     except OSError as exc:
         raise AkiraError(filename, 0, 0, f"ファイルが読めません: {exc}")
     lines = read_lines(source, filename)
-    ops, sugar = resolve(lines, filename)
+    ops, sugar = resolve(lines, filename, mad=mad)
     jumps = build_jumps(ops, filename)
     return ops, jumps, sugar
 
@@ -44,6 +47,7 @@ def main(argv=None):
         args = argv[1:]
         max_steps = None
         quiet = False
+        mad = False
         files = []
         i = 0
         while i < len(args):
@@ -57,6 +61,9 @@ def main(argv=None):
             elif args[i] == "--quiet":
                 quiet = True
                 i += 1
+            elif args[i] == "--mad":
+                mad = True
+                i += 1
             else:
                 files.append(args[i])
                 i += 1
@@ -66,7 +73,7 @@ def main(argv=None):
         filename = files[0]
         try:
             kwargs = {} if max_steps is None else {"max_steps": max_steps}
-            ops, jumps, sugar = _load(filename)
+            ops, jumps, sugar = _load(filename, mad=mad)
             if command == "check":
                 print(f"ok: {len(ops)}命令")
                 return 0

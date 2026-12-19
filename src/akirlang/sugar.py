@@ -39,8 +39,17 @@ ALIASES = {
     "どんどん俺の恥ずかしい記事が執筆されて、投稿されちまう……": ".",
 }
 
+# [MAD] aliases, opt-in only via --mad (see SPEC.md).
+# Confirmed by Ren 2026-12-19 22:12 JST as memes, right = Yamamoto,
+# left = Mishima. They are NOT Akira's words: the names appear in the
+# Wiki/Pixiv alias lists and as MAD-video subjects.
+MAD_ALIASES = {
+    "山本太郎": ">",
+    "三島由紀夫": "<",
+}
 
-def resolve(lines, filename):
+
+def resolve(lines, filename, mad=False):
     """Map [(line, line_no)] to [(op, line_no)] plus a sugar flag.
 
     The banner line itself expands to nothing. Returns (ops, sugar).
@@ -57,6 +66,8 @@ def resolve(lines, filename):
         op = CORE.get(line)
         if op is None and sugar:
             op = ALIASES.get(line)
+        if op is None and mad:
+            op = MAD_ALIASES.get(line)
         if op is None:
             raise AkiraError(filename, lineno, 1, f"未定義の行です: '{line[:40]}'")
         ops.append((op, lineno))
