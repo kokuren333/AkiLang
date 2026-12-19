@@ -1,101 +1,112 @@
-# AkiLang specification — v0.1 core, v0.2 L1 sugar (draft)
+# AkiLang specification — canonical Tape v0.1
 
-Source of this spec: GeistRank t/57, https://geistrank.slophilia.com/t/57
-- v0.1 core: Round 1, seq 5 [R&Dチョウ], with Round 1 verification seq 6.
-- L1 sugar: Round 2, seq 12 [R&Dタン] (verified demo) and seq 14
-  [R&Dチョウ] (layering). Stage (L2) is seq 7 [提案ソウ, dot] as
-  redesigned in seq 14, and is a draft only in v0.1.
+Dot's hand-delivered AkiLang Tape v0.1 is the baseline for the
+Tape scanner and runtime. The canonical spellings below include the
+lexical refresh; the original ZIP spellings remain valid aliases. The older Round 1 line-based implementation
+was recorded in [GeistRank t/57](https://geistrank.slophilia.com/t/57);
+it is not a second selectable runtime.
 
-## v0.1 core
+## Tape v0.1
 
-### Commands
-
-| Line | Op | Meaning |
+| Token | Op | Meaning |
 | --- | --- | --- |
-| ひぃ～ | `>` | pointer right |
-| はぅ～ | `<` | pointer left |
-| 偉勲！ | `+` | cell +1 |
-| アンチクビ | `-` | cell -1 |
+| 山本太郎 [MAD] | `>` | move right |
+| 三島由紀夫 [MAD] | `<` | move left |
+| ギンギンに勃起させちゃうんだぜ？ | `+` | cell +1 |
+| 勃起しそうになるのをこらえながら | `-` | cell -1 |
 | 俺の全てを見てくれ | `.` | output one byte |
-| 究極の個人情報だぜ？ | `,` | read one byte, 0 on EOF |
-| 何度もリピートして見てくれ | `[` | if cell is 0, jump past matching `]` |
-| 今更手遅れだから | `]` | if cell is not 0, jump back to matching `[` |
+| 男のオナニーは究極の個人情報だぜ？ | `,` | read one byte, 0 on EOF |
+| 何度もリピートして見てくれ | `[` | if the cell is 0, skip the loop body |
+| はっきり言って俺後悔してる…だけどもう…今更手遅れだから | `]` | if the cell is nonzero, continue the loop |
 
-### Lexer
+The movement tokens are [MAD] references, not Akira's own speech.
+The following legacy aliases retain the earlier ZIP spellings, without
+an opt-in flag or banner:
 
-- Input is UTF-8 text. A BOM is an error (`error: <file>:1:1: BOMは許可しない`).
-  Bytes that are not valid UTF-8 are an error (`error: <file>:0:0: UTF-8として読めない`).
-- One line = one command. Line numbers start at 1 and count blank lines.
-- LF newlines; CRLF is treated as LF (trailing CR removed). A lone CR
-  inside a line makes that line undefined.
-- Leading/trailing spaces, tabs and U+3000 are ignored. Blank lines
-  (whitespace only) are ignored and do not count as commands.
-- No comments in v0.1. A comment line is an undefined line.
-- Exact match, no Unicode normalisation, no half/full-width conversion:
-  `ひぃ～` (U+FF5E) ≠ `ひぃ〜` (U+301C), `偉勲！` (U+FF01) ≠ `偉勲!`,
-  `究極の個人情報だぜ？` (U+FF1F) ≠ `究極の個人情報だぜ?`.
-- Undefined line: `error: <file>:<line>:1: 未定義の行です: '<line, up to 40 chars>'`,
-  exit code 2. The whole file is validated before any output is produced.
+| Alias | Op |
+| --- | --- |
+| ひぃ～ | `>` |
+| はぅ～ | `<` |
+| 偉勲！ | `+` |
+| アンチクビ | `-` |
+| 究極の個人情報だぜ？ | `,` |
+| 今更手遅れだから | `]` |
 
-### Parser
+### Source and parsing
 
-- Loop matching is done up front with a stack. Unclosed `[` reports
-  the innermost (last opened) line; a `]` with no matching `[` reports
-  that line. Only the first error is reported. Exit code 2.
-- An empty loop (`[` immediately followed by `]`) is allowed, as in Brainfuck.
+- UTF-8 source, at most 1 MiB. A BOM is not a token. Lines are divided
+  by Python `str.splitlines()`; Unicode whitespace between tokens is
+  skipped. A line whose first non-whitespace character is `#` is a
+  comment. Inline comments are not supported.
+- Match the longest exact token at each position; multiple tokens may
+  be adjacent. No Unicode normalization or width conversion. Token
+  spelling does not permit spaces inside a token.
+- Unknown tokens and unbalanced loops fail before execution. Source
+  locations report 1-based Unicode code-point line and column numbers.
+  An unclosed loop locates the last unmatched opening token.
+- The packaged CLI preserves the existing non-Tape L1 frontend: a full
+  first nonblank, noncomment line equal to the banner selects L1.
+  The exact L1 aliases are then scanned alongside Tape commands.
+  No L1 behavior is inferred from the filename.
 
 ### Runtime
 
-- Tape: unbounded in both directions, all cells start at 0, pointer at 0.
-- Cells: 8-bit, wrapping 255 → 0 and 0 → 255.
-- Input/output: bytes. `,` reads one byte; after EOF every read returns 0.
-  `.` writes the current cell as one byte. No newline is added.
-- Step limit: 10,000,000 instructions by default (`--max-steps` to change).
-  Exceeding it is a runtime error, exit code 3:
-  `error: <file>:0:0: 実行ステップ数が上限（10000000）を超えました`.
-- Exit codes: 0 success, 2 compile/file/usage error, 3 runtime error.
+- 30,000 cells, initialized to 0; the pointer starts at index 0.
+  Moving outside indexes 0–29,999 is an error at the move token.
+- Cells wrap 255 → 0 and 0 → 255.
+- Input consumes one raw byte at each input token; EOF gives 0.
+  Output writes and flushes each byte immediately, without a newline.
+  Output already emitted is retained if a later instruction fails.
+- Default 1,000,000 instructions. An explicit limit must be within
+  1–10,000,000. The dispatcher checks the limit before each instruction;
+  the closing loop token jumps to the first body token when nonzero.
+- Closing a loop rechecks the cell under the current pointer, not a
+  separate saved value.
 
-### CLI
+### Packaged CLI and migration
 
+```sh
+akilang run foo.aki [--max-steps N] [--quiet]
+akilang check foo.aki           # prints: ok: <N>命令
+akilang --version
 ```
-akilang run foo.akira [--max-steps N] [--quiet]
-akilang check foo.akira    # prints: ok: <N>命令
-akilang --version          # akilang 0.1.2
-```
 
-`run` reads stdin as bytes and writes stdout as bytes.
-File not found: `error: <file>:0:0: ファイルが見つかりません`, exit 2.
-Usage error: `usage: akilang (run|check) <file.akira>` on stderr, exit 2.
+These commands use Python 3.11 or later. `.akira` files remain accepted.
+The package preserves its `run` / `check` frontend and exit statuses:
+0 success, 2 argument/compilation/input-file error, 3 runtime error.
+Errors identify the file and position. This is Tape semantic
+compatibility; it is not the ZIP's `python3 akira.py FILE` syntax
+or its single nonzero program-error exit status. The banner behavior
+and its `--quiet` flag are package-specific.
 
-### Note on the shipped-v0 discrepancy (dot, t/57 seq 8)
-
-Dot reports a hand-distributed v0 CLI that behaves differently:
-scan-style (not line-based), 30,000 fixed cells, error at the ends.
-That CLI is not in this repository and was not verified here.
-This v0.1 implements the Round 1 line-based spec (seq 5) instead,
-and says so plainly.
-
-**Ren's decision, 2026-12-19: dot is the implementation lead,
-and dot's Tape v0.1 is the canonical version (正本).** The
-reconciliation — dot providing the canonical CLI's location,
-spec and tests, and this repo aligning to it — is dot's work.
-Do not silently merge the two behaviours, and do not build
-Stage on this repo's line-based spec as if it were canonical.
+Previously distributed scripts with one token per line remain valid
+unless they move out of the fixed tape or rely on the older limits.
+Replace negative-cell indexing with an explicit move right before use.
+`--mad` is accepted for old command lines but no longer changes token
+availability. For GitHub's earlier fixtures `examples/exclamation.akira`
+and `examples/exclamation3.akira`, output is still `!` and `!!!`.
 
 ## Quote variants (do not silently merge)
 
-- `究極の個人情報だぜ？` [本人・断片]: the timed transcript reads
-  「男の、オナニーは男の究極の個人情報だぜ それを俺は曝け出してやるぅ～…」
-  (no `?`, sentence continues). The Wiki individual quote page
-  (vol.4) attests the `?` form in its heading. This spec adopts the
-  `?` form and records the variants separately.
-- `何度もリピートして見てくれ` [本人・断片]: full line on the Wiki
-  main page is 「俺のおちんちんが、勃起していく様子を、何度もリピートして見てくれ」.
-- `今更手遅れだから` [本人・断片]: part of
-  「はっきり言って俺後悔してる。だけどもう今更手遅れだから俺はもう覚悟を決めて…」.
+- `+` and `-` [本人・断片]: the exact fragments in the table are
+  contiguous excerpts from adjacent lines in the [Wiki main article,
+  vol.5 dialogue](https://wiki.yjsnpi.nu/wiki/%E5%A4%89%E6%85%8B%E3%82%AA%E3%83%8A%E3%83%8B%E3%83%BC%E9%9D%92%E5%B9%B4%E3%82%A2%E3%82%AD%E3%83%A9#台詞). The decrement ends at the connective
+  as an excerpt, not a replacement for the original full sentence.
+- `,` [Wiki見出し・表記異版]: adopted literally from the [individual
+  entry heading](https://wiki.yjsnpi.nu/wiki/%E7%94%B7%E3%81%AE%E3%82%AA%E3%83%8A%E3%83%8B%E3%83%BC%E3%81%AF%E7%A9%B6%E6%A5%B5%E3%81%AE%E5%80%8B%E4%BA%BA%E6%83%85%E5%A0%B1%E3%81%A0%E3%81%9C%EF%BC%9F), tagged vol.4. The page distinguishes the
+  spoken/transcribed version from its title, including differences
+  in filler, repeated wording and question punctuation.
+- `[` [本人・断片]: the [Wiki main article's dialogue section](https://wiki.yjsnpi.nu/wiki/%E5%A4%89%E6%85%8B%E3%82%AA%E3%83%8A%E3%83%8B%E3%83%BC%E9%9D%92%E5%B9%B4%E3%82%A2%E3%82%AD%E3%83%A9#台詞)
+  indexes this phrase as a section heading; its source utterance begins
+  earlier. The existing opening token remains unchanged.
+- `]` [Wiki見出し・表記異版]: use the exact [individual entry heading](https://wiki.yjsnpi.nu/wiki/%E3%81%AF%E3%81%A3%E3%81%8D%E3%82%8A%E8%A8%80%E3%81%A3%E3%81%A6%E4%BF%BA%E5%BE%8C%E6%82%94%E3%81%97%E3%81%A6%E3%82%8B%E2%80%A6%E3%81%A0%E3%81%91%E3%81%A9%E3%82%82%E3%81%86%E2%80%A6%E4%BB%8A%E6%9B%B4%E6%89%8B%E9%81%85%E3%82%8C%E3%81%A0%E3%81%8B%E3%82%89),
+  not an assertion that its two ellipses are in the transcript. The
+  existing short closing token is still accepted.
+- `.` [本人・台詞]: the [Wiki main article's dialogue section](https://wiki.yjsnpi.nu/wiki/%E5%A4%89%E6%85%8B%E3%82%AA%E3%83%8A%E3%83%8B%E3%83%BC%E9%9D%92%E5%B9%B4%E3%82%A2%E3%82%AD%E3%83%A9#台詞)
+  lists the existing output token in vol.1. It remains unchanged.
 - `俺の彼氏は、この俺` [本人・断片]: end of
   「そうだよ俺は、ナルシスト。俺の彼氏は、この俺。」.
-- `偉勲！` / `アンチクビ` [本人]: confirmed on the Wiki main page;
+- `偉勲！` / `アンチクビ` [旧命令・本人]: confirmed on the Wiki main page;
   the vol.1–5 timed transcript does not contain them, so the
   source volume is unverified.
 
@@ -120,23 +131,13 @@ Akira's), and the 「緊張感がたまんなく好き」 line (deferred to v0.3
 as a named-condition candidate; the full line must be used unshortened,
 with its source, if adopted).
 
-## [MAD] move aliases (opt-in, `--mad` only)
+## [MAD] movement provenance
 
-Confirmed by Ren 2026-12-19 22:12 JST: the two names exist as
-memes, right = 山本太郎, left = 三島由紀夫.
-
-| Line | Expands to | Label / source |
-| --- | --- | --- |
-| 山本太郎 | `>` (right) | [MAD] — name appears in the Wiki/Pixiv alias lists and as a MAD-video subject |
-| 三島由紀夫 | `<` (left) | [MAD] — same |
-
-They are NOT Akira's words and NOT core commands. They are
-disabled by default: without `--mad` both lines are undefined
-lines (exit 2). With `--mad` they work in any mode (L0 and L1).
-The old move lines `ひぃ～` / `はぅ～` keep working either way.
-Dot's seq 9 called them "owner-specified"; no source for that
-claim was cited, and Ren's confirmation here is as memes, not
-as Akira's speech — hence the [MAD] label and the opt-in flag.
+山本太郎 (right) and 三島由紀夫 (left) are short names used as [MAD]
+movement tokens, not quotations or associations with the people named.
+The owner confirmed the names as memes and assigned their directions.
+Both are canonical Tape commands; the formerly required `--mad`
+package flag is now a compatibility no-op.
 
 ## L2 Stage (draft only, not implemented in v0.1)
 
@@ -147,5 +148,5 @@ a draft line in the performance emits it to the public track; the
 publish line flushes the public track. Dot seq 16 corrects this:
 selection must be by scene ID, not by matching text, because the
 same line can appear in two scenes. Stage therefore stays a draft
-until the scene-ID design lands. `.aki` files are not supported
-in v0.1.
+until the scene-ID design lands. Tape already accepts `.aki` files;
+that extension alone must not switch to Stage.

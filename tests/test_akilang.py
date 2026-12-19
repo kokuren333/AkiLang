@@ -1,5 +1,4 @@
-"""Tests for AkiLang v0.1 (T01-T20 from GeistRank t/57 Round 1)
-plus the L1 sugar tests T21-T22 (Round 2).
+"""CLI regressions for canonical Tape and the existing L1 extension.
 
 Run: python3 -m pytest tests/ -q
 The CLI is exercised through `python3 -m akilang` so the exact
@@ -15,8 +14,8 @@ SRC = ROOT / "src"
 EXAMPLES = ROOT / "examples"
 
 CORE = {
-    ">": "ひぃ～",
-    "<": "はぅ～",
+    ">": "山本太郎",
+    "<": "三島由紀夫",
     "+": "偉勲！",
     "-": "アンチクビ",
     ".": "俺の全てを見てくれ",
@@ -98,9 +97,16 @@ def test_nested_loop_6():
     assert r.returncode == 0 and r.stdout == b"\x06"
 
 
-def test_tape_grows_both_ways():
+def test_left_edge_rejected():
     r = run_prog("<+.>>+.")
-    assert r.returncode == 0 and r.stdout == b"\x01\x01"
+    assert r.returncode == 3 and r.stdout == b""
+    assert "テープ左端".encode() in r.stderr
+
+
+def test_right_edge_rejected():
+    r = run_prog(">" * 30_000)
+    assert r.returncode == 3 and r.stdout == b""
+    assert "テープ右端".encode() in r.stderr
 
 
 def test_eof_is_zero():
@@ -154,9 +160,9 @@ def test_version():
     assert r.returncode == 0 and r.stdout.strip() == b"akilang 0.1.2"
 
 
-def test_mad_aliases_default_off():
+def test_mad_directions_available_by_default():
     r = run_cli(["run", str(EXAMPLES / "mad.akira")])
-    assert r.returncode == 2 and r.stdout == b""
+    assert r.returncode == 0 and r.stdout == b"\x01\x01"
 
 
 def test_mad_aliases_enabled():
@@ -181,3 +187,89 @@ def test_alias_without_banner_is_error():
     finally:
         os.unlink(path)
     assert r.returncode == 2
+
+
+def run_source(tmp_path, text, *, check=False):
+    path = tmp_path / "scan.aki"
+    path.write_text(text, encoding="utf-8")
+    return run_cli(["check" if check else "run", str(path)])
+
+
+def test_scan_adjacent_legacy_tokens_and_comment(tmp_path):
+    r = run_source(tmp_path, "  # ひぃ～\u3000\nひぃ～はぅ～偉勲！\u3000俺の全てを見てくれ\n")
+    assert r.returncode == 0 and r.stdout == bytes((1,))
+
+
+def test_position_of_second_unknown_token(tmp_path):
+    r = run_source(tmp_path, "偉勲！偉勲!\n")
+    assert r.returncode == 2 and r.stdout == b"" and b":1:4:" in r.stderr
+
+
+def test_program_validated_before_output(tmp_path):
+    r = run_source(tmp_path, "偉勲！俺の全てを見てくれ!?\n")
+    assert r.returncode == 2 and r.stdout == b""
+
+
+def test_output_survives_runtime_error(tmp_path):
+    r = run_source(tmp_path, "偉勲！俺の全てを見てくれ三島由紀夫\n")
+    assert r.returncode == 3 and r.stdout == bytes((1,))
+
+
+def test_bom_is_not_a_command(tmp_path):
+    r = run_source(tmp_path, "﻿偉勲！\n")
+    assert r.returncode == 2 and b":1:1:" in r.stderr
+
+
+def test_preferred_aki_example():
+    r = run_cli(["run", str(EXAMPLES / "hello.aki")])
+    assert r.returncode == 0 and r.stdout == b"A"
+
+
+def test_valid_step_range():
+    for n in ("0", "10000001"):
+        r = run_cli(["run", "--max-steps", n, str(EXAMPLES / "hello.aki")])
+        assert r.returncode == 2 and r.stdout == b""
+
+# Explicit canonical spellings for lexical regression coverage. Keep the
+# historical CORE mapping above to also execute the old programs.
+REFRESHED = {
+    **CORE,
+    "+": "ギンギンに勃起させちゃうんだぜ？",
+    "-": "勃起しそうになるのをこらえながら",
+    ",": "男のオナニーは究極の個人情報だぜ？",
+    "]": "はっきり言って俺後悔してる…だけどもう…今更手遅れだから",
+}
+
+
+def test_refreshed_loop_and_wrap(tmp_path):
+    path = tmp_path / "refreshed.aki"
+    path.write_text("".join(REFRESHED[op] for op in "-.+.++[>+<-]>."), encoding="utf-8")
+    r = run_cli(["run", str(path)])
+    assert r.returncode == 0 and r.stdout == bytes((255, 0, 2))
+
+
+def test_refreshed_input_and_end_of_file(tmp_path):
+    path = tmp_path / "refreshed.aki"
+    path.write_text("".join(REFRESHED[op] for op in ",.,."), encoding="utf-8")
+    r = run_cli(["run", str(path)], inp=bytes((254,)))
+    assert r.returncode == 0 and r.stdout == bytes((254, 0))
+
+
+def test_legacy_and_refreshed_tokens_mix(tmp_path):
+    source = REFRESHED["+"] + CORE["+"] + REFRESHED["-"] + CORE["."]
+    r = run_source(tmp_path, source)
+    assert r.returncode == 0 and r.stdout == bytes((1,))
+
+
+def test_long_tokens_reject_near_matches(tmp_path):
+    variations = (
+        REFRESHED["+"].replace("？", "?"),
+        REFRESHED["+"].replace("ギ", "キ\u3099", 1),
+        REFRESHED["-"].replace("こらえ", "堪え"),
+        REFRESHED[","].replace("？", "?"),
+        REFRESHED["]"].replace("…", "...", 1),
+    )
+    for wrong in variations:
+        r = run_source(tmp_path, REFRESHED["+"] + wrong)
+        location = f":1:{len(REFRESHED['+']) + 1}:".encode()
+        assert r.returncode == 2 and r.stdout == b"" and location in r.stderr

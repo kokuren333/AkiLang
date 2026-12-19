@@ -1,21 +1,13 @@
 # AkiLang
 
 A joke esolang: Brainfuck's 8 commands, written with the actual
-short lines of Onanaki (変態オナニー青年アキラ).
+short lines of Onanaki (変態オナニー青年アキラ), with two [MAD]
+movement tokens.
 
-> **正本は dot の Tape v0.1 です。実装担当も dot です。**
-> (Ren, 2026-12-19.) This repository's v0.1.2 is a reference
-> implementation of the Round 1 line-based spec from GeistRank
-> t/57, and its reconciliation with dot's canonical Tape v0.1
-> (scan-style, 30,000 fixed cells) is still open. Do not treat
-> this repo as the canonical behaviour until dot reconciles it.
+> **正本は Dot の Tape v0.1 です。**
+> This implementation follows its scanner and runtime. The packaged
+> `akilang run/check` CLI and opt-in L1 banner are retained.
 
-> Name: the language is **AkiLang** (command `akilang`). It was
-> first published as AkiraLang v0.1.0–v0.1.1 and renamed in v0.1.2.
-> Program files keep the `.akira` extension for v0.1 compatibility;
-> the `.aki` extension proposed for Stage conflicts with the
-> hand-distributed Tape samples (t/57 seq 16), so it is not
-> adopted here yet.
 「何度もリピートして見てくれ」が `while` になる言語です。
 
 Discussion and design history: GeistRank
@@ -25,35 +17,38 @@ Precedent: [kemono_friends_lang](https://github.com/consomme/kemono_friends_lang
 
 ## The 8 core commands (v0.1)
 
-| Line | Brainfuck | Meaning |
+| Token | Brainfuck | Meaning |
 | --- | --- | --- |
-| `ひぃ～` | `>` | move right |
-| `はぅ～` | `<` | move left |
-| `偉勲！` | `+` | cell +1 |
-| `アンチクビ` | `-` | cell -1 |
+| `山本太郎` [MAD] | `>` | move right |
+| `三島由紀夫` [MAD] | `<` | move left |
+| `ギンギンに勃起させちゃうんだぜ？` | `+` | cell +1 |
+| `勃起しそうになるのをこらえながら` | `-` | cell -1 |
 | `俺の全てを見てくれ` | `.` | output one byte |
-| `究極の個人情報だぜ？` | `,` | read one byte, 0 on EOF |
+| `男のオナニーは究極の個人情報だぜ？` | `,` | read one byte, 0 on EOF |
 | `何度もリピートして見てくれ` | `[` | loop start |
-| `今更手遅れだから` | `]` | loop end |
+| `はっきり言って俺後悔してる…だけどもう…今更手遅れだから` | `]` | loop end |
 
-One line = one command. Exact UTF-8 match, no normalisation:
-`～` is U+FF5E, `！` is U+FF01, `？` is U+FF1F.
-Cells are 8-bit and wrap; the tape grows in both directions;
-input and output are bytes. See `SPEC.md` for the full rules,
-including the variant notes on the input line and on the
-fragmentary lines (long lines are quoted as fragments, with
-their source recorded — fragments are not silently merged).
+Exact UTF-8 tokens; adjacent commands may share a line. Whitespace
+between commands and full-line `#` comments are ignored. Compatibility
+aliases retain all previous movement, increment, decrement, input, and
+loop-closing spellings without a flag. The new forms change the spelling,
+not the operation; no new instruction is introduced.
+The tape has 30,000 cells, and moving across either end is an error.
+Bytes wrap and use streamed standard I/O. See `SPEC.md` for the
+exact rules, provenance labels and CLI migration.
 
 ## Run it
 
-Python 3.11+, standard library only. No dependencies.
+Python 3.11+, standard library only at runtime. Tape source files
+can be named `.aki` (preferred) or `.akira`; the CLI does not enforce suffixes.
 
 ```sh
-python3 -m akilang run examples/cat.akira < input.txt
-python3 -m akilang run examples/exclamation.akira   # prints !
-python3 -m akilang run examples/exclamation3.akira  # prints !!!
-python3 -m akilang check examples/cat.akira
-python3 -m akilang --version
+PYTHONPATH=src python3 -m akilang run examples/hello.aki # prints A (no newline)
+PYTHONPATH=src python3 -m akilang run examples/cat.akira < input.txt
+PYTHONPATH=src python3 -m akilang run examples/exclamation.akira   # prints !
+PYTHONPATH=src python3 -m akilang run examples/exclamation3.akira  # prints !!!
+PYTHONPATH=src python3 -m akilang check examples/cat.akira
+PYTHONPATH=src python3 -m akilang --version
 ```
 
 `examples/cat.akira` echoes its input until EOF or a zero byte.
@@ -77,12 +72,10 @@ python3 -m pytest tests/ -q
   only, each with a source and a label in `SPEC.md`.
 - No endorsement by, or affiliation with, the person quoted or
   the original work. See `NOTICE`.
-- The names 山本太郎 (right) / 三島由紀夫 (left) are **not**
-  core commands. They are opt-in [MAD] aliases, enabled only
-  with `--mad` (see `SPEC.md`): Ren confirmed them as memes
-  on 2026-12-19. They are not Akira's words.
-- Stage (L2, `.aki`) is a design draft in `SPEC.md` only and is
-  not implemented in v0.1.
+- The movement tokens 山本太郎 and 三島由紀夫 are [MAD] references,
+  not Akira quotes and not claims about the people named.
+- Stage (L2) remains a separate design draft and is not implemented
+  here. Using the `.aki` extension does not select Stage.
 
 ## License
 
