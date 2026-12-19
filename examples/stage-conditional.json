@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "clips": [
+    {
+      "id": "a",
+      "text": "同じ"
+    },
+    {
+      "id": "b",
+      "text": "同じ"
+    },
+    {
+      "id": "c",
+      "text": "同じ\n"
+    }
+  ],
+  "replay": [
+    {
+      "id": "a",
+      "count": 2,
+      "spacing_ms": 250,
+      "if_equal": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "c",
+      "count": 3,
+      "spacing_ms": 500,
+      "if_equal": [
+        "a",
+        "c"
+      ]
+    },
+    {
+      "id": "b",
+      "count": 1
+    }
+  ],
+  "commit": true
+}
