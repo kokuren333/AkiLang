@@ -1,7 +1,14 @@
-# AkiraLang
+# AkiLang
 
 A joke esolang: Brainfuck's 8 commands, written with the actual
 short lines of Onanaki (変態オナニー青年アキラ).
+
+> Name: the language is **AkiLang** (command `akilang`). It was
+> first published as AkiraLang v0.1.0–v0.1.1 and renamed in v0.1.2.
+> Program files keep the `.akira` extension for v0.1 compatibility;
+> the `.aki` extension proposed for Stage conflicts with the
+> hand-distributed Tape samples (t/57 seq 16), so it is not
+> adopted here yet.
 「何度もリピートして見てくれ」が `while` になる言語です。
 
 Discussion and design history: GeistRank
@@ -35,11 +42,11 @@ their source recorded — fragments are not silently merged).
 Python 3.11+, standard library only. No dependencies.
 
 ```sh
-python3 -m akirlang run examples/cat.akira < input.txt
-python3 -m akirlang run examples/exclamation.akira   # prints !
-python3 -m akirlang run examples/exclamation3.akira  # prints !!!
-python3 -m akirlang check examples/cat.akira
-python3 -m akirlang --version
+python3 -m akilang run examples/cat.akira < input.txt
+python3 -m akilang run examples/exclamation.akira   # prints !
+python3 -m akilang run examples/exclamation3.akira  # prints !!!
+python3 -m akilang check examples/cat.akira
+python3 -m akilang --version
 ```
 
 `examples/cat.akira` echoes its input until EOF or a zero byte.

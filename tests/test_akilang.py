@@ -1,8 +1,8 @@
-"""Tests for AkiraLang v0.1 (T01-T20 from GeistRank t/57 Round 1)
+"""Tests for AkiLang v0.1 (T01-T20 from GeistRank t/57 Round 1)
 plus the L1 sugar tests T21-T22 (Round 2).
 
 Run: python3 -m pytest tests/ -q
-The CLI is exercised through `python3 -m akirlang` so the exact
+The CLI is exercised through `python3 -m akilang` so the exact
 error format and exit codes are covered, not just the internals.
 """
 
@@ -33,7 +33,7 @@ def bf_to_akira(bf):
 def run_cli(args, inp=b"", cwd=None):
     env = {"PYTHONPATH": str(SRC), "PATH": "/usr/bin:/bin"}
     return subprocess.run(
-        [sys.executable, "-m", "akirlang", *args],
+        [sys.executable, "-m", "akilang", *args],
         input=inp, capture_output=True, env=env, cwd=cwd or ROOT,
     )
 
@@ -151,7 +151,7 @@ def test_step_limit():
 
 def test_version():
     r = run_cli(["--version"])
-    assert r.returncode == 0 and r.stdout.strip() == b"akirlang 0.1.0"
+    assert r.returncode == 0 and r.stdout.strip() == b"akilang 0.1.2"
 
 
 def test_mad_aliases_default_off():

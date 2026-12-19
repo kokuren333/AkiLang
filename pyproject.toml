@@ -3,16 +3,16 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "akirlang"
-version = "0.1.0"
-description = "AkiraLang: a joke esolang whose commands are the actual short lines of Onanaki (Brainfuck, 8 commands)"
+name = "akilang"
+version = "0.1.2"
+description = "AkiLang: a joke esolang whose commands are the actual short lines of Onanaki (Brainfuck, 8 commands)"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
 dependencies = []
 
 [project.scripts]
-akirlang = "akirlang.cli:main"
+akilang = "akilang.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

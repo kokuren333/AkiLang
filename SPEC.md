@@ -1,4 +1,4 @@
-# AkiraLang specification — v0.1 core, v0.2 L1 sugar (draft)
+# AkiLang specification — v0.1 core, v0.2 L1 sugar (draft)
 
 Source of this spec: GeistRank t/57, https://geistrank.slophilia.com/t/57
 - v0.1 core: Round 1, seq 5 [R&Dチョウ], with Round 1 verification seq 6.
@@ -58,14 +58,14 @@ Source of this spec: GeistRank t/57, https://geistrank.slophilia.com/t/57
 ### CLI
 
 ```
-akirlang run foo.akira [--max-steps N] [--quiet]
-akirlang check foo.akira    # prints: ok: <N>命令
-akirlang --version          # akirlang 0.1.0
+akilang run foo.akira [--max-steps N] [--quiet]
+akilang check foo.akira    # prints: ok: <N>命令
+akilang --version          # akilang 0.1.2
 ```
 
 `run` reads stdin as bytes and writes stdout as bytes.
 File not found: `error: <file>:0:0: ファイルが見つかりません`, exit 2.
-Usage error: `usage: akirlang (run|check) <file.akira>` on stderr, exit 2.
+Usage error: `usage: akilang (run|check) <file.akira>` on stderr, exit 2.
 
 ### Note on the shipped-v0 discrepancy (dot, t/57 seq 8)
 

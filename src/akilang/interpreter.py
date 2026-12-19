@@ -1,4 +1,4 @@
-"""Brainfuck-style runtime for AkiraLang v0.1.
+"""Brainfuck-style runtime for AkiLang v0.1.
 
 Tape: unbounded in both directions (dict, unset cells are 0).
 Cells: 8-bit, wrapping 255 -> 0 and 0 -> 255.

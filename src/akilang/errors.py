@@ -1,4 +1,4 @@
-"""Error type for AkiraLang, carrying file/line/col for the CLI format."""
+"""Error type for AkiLang, carrying file/line/col for the CLI format."""
 
 
 class AkiraError(Exception):

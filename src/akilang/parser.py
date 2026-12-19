@@ -1,4 +1,4 @@
-"""Loop matching for AkiraLang: stack-based, done before execution."""
+"""Loop matching for AkiLang: stack-based, done before execution."""
 
 from .errors import AkiraError
 

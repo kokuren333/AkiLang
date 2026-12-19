@@ -1,4 +1,4 @@
-"""Line reader for AkiraLang v0.1 (GeistRank t/57, Round 1 spec).
+"""Line reader for AkiLang v0.1 (GeistRank t/57, Round 1 spec).
 
 Returns the non-blank lines with their line numbers. Exact UTF-8,
 no Unicode normalisation. Leading/trailing spaces, tabs and U+3000

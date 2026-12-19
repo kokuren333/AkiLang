@@ -1,8 +1,8 @@
-"""CLI for AkiraLang.
+"""CLI for AkiLang.
 
-    akirlang run foo.akira [--max-steps N] [--quiet] [--mad]
-    akirlang check foo.akira [--mad]
-    akirlang --version
+    akilang run foo.akira [--max-steps N] [--quiet] [--mad]
+    akilang check foo.akira [--mad]
+    akilang --version
 
 --mad enables the opt-in [MAD] move aliases: 山本太郎 = right,
 三島由紀夫 = left. Without it those lines are undefined lines.
@@ -40,7 +40,7 @@ def _load(filename, mad=False):
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv == ["--version"]:
-        print(f"akirlang {__version__}")
+        print(f"akilang {__version__}")
         return 0
     if len(argv) >= 2 and argv[0] in ("run", "check"):
         command = argv[0]
@@ -55,7 +55,7 @@ def main(argv=None):
                 try:
                     max_steps = int(args[i + 1])
                 except ValueError:
-                    print("usage: akirlang (run|check) <file.akira>", file=sys.stderr)
+                    print("usage: akilang (run|check) <file.akira>", file=sys.stderr)
                     return 2
                 i += 2
             elif args[i] == "--quiet":
@@ -68,7 +68,7 @@ def main(argv=None):
                 files.append(args[i])
                 i += 1
         if len(files) != 1:
-            print("usage: akirlang (run|check) <file.akira>", file=sys.stderr)
+            print("usage: akilang (run|check) <file.akira>", file=sys.stderr)
             return 2
         filename = files[0]
         try:
@@ -91,7 +91,7 @@ def main(argv=None):
         except AkiraError as exc:
             print(exc.format(), file=sys.stderr)
             return exc.code
-    print("usage: akirlang (run|check) <file.akira>", file=sys.stderr)
+    print("usage: akilang (run|check) <file.akira>", file=sys.stderr)
     return 2
 
 
