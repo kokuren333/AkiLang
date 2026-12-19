@@ -1,7 +1,8 @@
 # AkiLang specification — canonical Tape v0.1
 
-Dot's hand-delivered AkiLang Tape v0.1 is the canonical source for the
-Tape scanner and runtime. The older Round 1 line-based implementation
+Dot's hand-delivered AkiLang Tape v0.1 is the baseline for the
+Tape scanner and runtime. The canonical spellings below include the
+lexical refresh; the original ZIP spellings remain valid aliases. The older Round 1 line-based implementation
 was recorded in [GeistRank t/57](https://geistrank.slophilia.com/t/57);
 it is not a second selectable runtime.
 
@@ -11,16 +12,25 @@ it is not a second selectable runtime.
 | --- | --- | --- |
 | 山本太郎 [MAD] | `>` | move right |
 | 三島由紀夫 [MAD] | `<` | move left |
-| 偉勲！ | `+` | cell +1 |
-| アンチクビ | `-` | cell -1 |
+| ギンギンに勃起させちゃうんだぜ？ | `+` | cell +1 |
+| 勃起しそうになるのをこらえながら | `-` | cell -1 |
 | 俺の全てを見てくれ | `.` | output one byte |
-| 究極の個人情報だぜ？ | `,` | read one byte, 0 on EOF |
+| 男のオナニーは究極の個人情報だぜ？ | `,` | read one byte, 0 on EOF |
 | 何度もリピートして見てくれ | `[` | if the cell is 0, skip the loop body |
-| 今更手遅れだから | `]` | if the cell is nonzero, continue the loop |
+| はっきり言って俺後悔してる…だけどもう…今更手遅れだから | `]` | if the cell is nonzero, continue the loop |
 
-The old movement tokens `ひぃ～` and `はぅ～` are equivalent legacy aliases.
-The canonical movement tokens are [MAD] references, not Akira's own
-speech; see the provenance note below.
+The movement tokens are [MAD] references, not Akira's own speech.
+The following legacy aliases retain the earlier ZIP spellings, without
+an opt-in flag or banner:
+
+| Alias | Op |
+| --- | --- |
+| ひぃ～ | `>` |
+| はぅ～ | `<` |
+| 偉勲！ | `+` |
+| アンチクビ | `-` |
+| 究極の個人情報だぜ？ | `,` |
+| 今更手遅れだから | `]` |
 
 ### Source and parsing
 
@@ -78,18 +88,25 @@ and `examples/exclamation3.akira`, output is still `!` and `!!!`.
 
 ## Quote variants (do not silently merge)
 
-- `究極の個人情報だぜ？` [本人・断片]: the timed transcript reads
-  「男の、オナニーは男の究極の個人情報だぜ それを俺は曝け出してやるぅ～…」
-  (no `?`, sentence continues). The Wiki individual quote page
-  (vol.4) attests the `?` form in its heading. This spec adopts the
-  `?` form and records the variants separately.
-- `何度もリピートして見てくれ` [本人・断片]: full line on the Wiki
-  main page is 「俺のおちんちんが、勃起していく様子を、何度もリピートして見てくれ」.
-- `今更手遅れだから` [本人・断片]: part of
-  「はっきり言って俺後悔してる。だけどもう今更手遅れだから俺はもう覚悟を決めて…」.
+- `+` and `-` [本人・断片]: the exact fragments in the table are
+  contiguous excerpts from adjacent lines in the [Wiki main article,
+  vol.5 dialogue](https://wiki.yjsnpi.nu/wiki/%E5%A4%89%E6%85%8B%E3%82%AA%E3%83%8A%E3%83%8B%E3%83%BC%E9%9D%92%E5%B9%B4%E3%82%A2%E3%82%AD%E3%83%A9#台詞). The decrement ends at the connective
+  as an excerpt, not a replacement for the original full sentence.
+- `,` [Wiki見出し・表記異版]: adopted literally from the [individual
+  entry heading](https://wiki.yjsnpi.nu/wiki/%E7%94%B7%E3%81%AE%E3%82%AA%E3%83%8A%E3%83%8B%E3%83%BC%E3%81%AF%E7%A9%B6%E6%A5%B5%E3%81%AE%E5%80%8B%E4%BA%BA%E6%83%85%E5%A0%B1%E3%81%A0%E3%81%9C%EF%BC%9F), tagged vol.4. The page distinguishes the
+  spoken/transcribed version from its title, including differences
+  in filler, repeated wording and question punctuation.
+- `[` [本人・断片]: the [Wiki main article's dialogue section](https://wiki.yjsnpi.nu/wiki/%E5%A4%89%E6%85%8B%E3%82%AA%E3%83%8A%E3%83%8B%E3%83%BC%E9%9D%92%E5%B9%B4%E3%82%A2%E3%82%AD%E3%83%A9#台詞)
+  indexes this phrase as a section heading; its source utterance begins
+  earlier. The existing opening token remains unchanged.
+- `]` [Wiki見出し・表記異版]: use the exact [individual entry heading](https://wiki.yjsnpi.nu/wiki/%E3%81%AF%E3%81%A3%E3%81%8D%E3%82%8A%E8%A8%80%E3%81%A3%E3%81%A6%E4%BF%BA%E5%BE%8C%E6%82%94%E3%81%97%E3%81%A6%E3%82%8B%E2%80%A6%E3%81%A0%E3%81%91%E3%81%A9%E3%82%82%E3%81%86%E2%80%A6%E4%BB%8A%E6%9B%B4%E6%89%8B%E9%81%85%E3%82%8C%E3%81%A0%E3%81%8B%E3%82%89),
+  not an assertion that its two ellipses are in the transcript. The
+  existing short closing token is still accepted.
+- `.` [本人・台詞]: the [Wiki main article's dialogue section](https://wiki.yjsnpi.nu/wiki/%E5%A4%89%E6%85%8B%E3%82%AA%E3%83%8A%E3%83%8B%E3%83%BC%E9%9D%92%E5%B9%B4%E3%82%A2%E3%82%AD%E3%83%A9#台詞)
+  lists the existing output token in vol.1. It remains unchanged.
 - `俺の彼氏は、この俺` [本人・断片]: end of
   「そうだよ俺は、ナルシスト。俺の彼氏は、この俺。」.
-- `偉勲！` / `アンチクビ` [本人]: confirmed on the Wiki main page;
+- `偉勲！` / `アンチクビ` [旧命令・本人]: confirmed on the Wiki main page;
   the vol.1–5 timed transcript does not contain them, so the
   source volume is unverified.
 

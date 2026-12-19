@@ -1,7 +1,8 @@
 # AkiLang
 
 A joke esolang: Brainfuck's 8 commands, written with the actual
-short lines of Onanaki (変態オナニー青年アキラ).
+short lines of Onanaki (変態オナニー青年アキラ), with two [MAD]
+movement tokens.
 
 > **正本は Dot の Tape v0.1 です。**
 > This implementation follows its scanner and runtime. The packaged
@@ -20,16 +21,18 @@ Precedent: [kemono_friends_lang](https://github.com/consomme/kemono_friends_lang
 | --- | --- | --- |
 | `山本太郎` [MAD] | `>` | move right |
 | `三島由紀夫` [MAD] | `<` | move left |
-| `偉勲！` | `+` | cell +1 |
-| `アンチクビ` | `-` | cell -1 |
+| `ギンギンに勃起させちゃうんだぜ？` | `+` | cell +1 |
+| `勃起しそうになるのをこらえながら` | `-` | cell -1 |
 | `俺の全てを見てくれ` | `.` | output one byte |
-| `究極の個人情報だぜ？` | `,` | read one byte, 0 on EOF |
+| `男のオナニーは究極の個人情報だぜ？` | `,` | read one byte, 0 on EOF |
 | `何度もリピートして見てくれ` | `[` | loop start |
-| `今更手遅れだから` | `]` | loop end |
+| `はっきり言って俺後悔してる…だけどもう…今更手遅れだから` | `]` | loop end |
 
 Exact UTF-8 tokens; adjacent commands may share a line. Whitespace
 between commands and full-line `#` comments are ignored. Compatibility
-aliases `ひぃ～` (right) and `はぅ～` (left) remain available.
+aliases retain all previous movement, increment, decrement, input, and
+loop-closing spellings without a flag. The new forms change the spelling,
+not the operation; no new instruction is introduced.
 The tape has 30,000 cells, and moving across either end is an error.
 Bytes wrap and use streamed standard I/O. See `SPEC.md` for the
 exact rules, provenance labels and CLI migration.

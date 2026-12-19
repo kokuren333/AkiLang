@@ -229,3 +229,47 @@ def test_valid_step_range():
     for n in ("0", "10000001"):
         r = run_cli(["run", "--max-steps", n, str(EXAMPLES / "hello.aki")])
         assert r.returncode == 2 and r.stdout == b""
+
+# Explicit canonical spellings for lexical regression coverage. Keep the
+# historical CORE mapping above to also execute the old programs.
+REFRESHED = {
+    **CORE,
+    "+": "ギンギンに勃起させちゃうんだぜ？",
+    "-": "勃起しそうになるのをこらえながら",
+    ",": "男のオナニーは究極の個人情報だぜ？",
+    "]": "はっきり言って俺後悔してる…だけどもう…今更手遅れだから",
+}
+
+
+def test_refreshed_loop_and_wrap(tmp_path):
+    path = tmp_path / "refreshed.aki"
+    path.write_text("".join(REFRESHED[op] for op in "-.+.++[>+<-]>."), encoding="utf-8")
+    r = run_cli(["run", str(path)])
+    assert r.returncode == 0 and r.stdout == bytes((255, 0, 2))
+
+
+def test_refreshed_input_and_end_of_file(tmp_path):
+    path = tmp_path / "refreshed.aki"
+    path.write_text("".join(REFRESHED[op] for op in ",.,."), encoding="utf-8")
+    r = run_cli(["run", str(path)], inp=bytes((254,)))
+    assert r.returncode == 0 and r.stdout == bytes((254, 0))
+
+
+def test_legacy_and_refreshed_tokens_mix(tmp_path):
+    source = REFRESHED["+"] + CORE["+"] + REFRESHED["-"] + CORE["."]
+    r = run_source(tmp_path, source)
+    assert r.returncode == 0 and r.stdout == bytes((1,))
+
+
+def test_long_tokens_reject_near_matches(tmp_path):
+    variations = (
+        REFRESHED["+"].replace("？", "?"),
+        REFRESHED["+"].replace("ギ", "キ\u3099", 1),
+        REFRESHED["-"].replace("こらえ", "堪え"),
+        REFRESHED[","].replace("？", "?"),
+        REFRESHED["]"].replace("…", "...", 1),
+    )
+    for wrong in variations:
+        r = run_source(tmp_path, REFRESHED["+"] + wrong)
+        location = f":1:{len(REFRESHED['+']) + 1}:".encode()
+        assert r.returncode == 2 and r.stdout == b"" and location in r.stderr
