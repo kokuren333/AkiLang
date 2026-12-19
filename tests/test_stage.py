@@ -122,6 +122,40 @@ class StageCli(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0)
                 self.assertEqual(r.stdout, b"")
 
+    def test_frame_reuse_incremental_and_stale_archives(self):
+        root = Path(__file__).resolve().parents[1]
+        typed = (root / "examples/stage-frames.json").read_text(encoding="utf-8")
+        flags = ("--json", "--frames", "--fps", "4/1", "--duration-ms", "750")
+        original = self.run_stage(typed, *flags)
+        self.assertEqual((original.returncode, original.stderr), (0, b""))
+        updated = typed.replace("#E41F2D", "#102030")
+        full = self.run_stage(updated, *flags, "--frame-stats")
+        self.assertEqual((full.returncode, json.loads(full.stderr)), (0, dict(drawn=2, reused=0)))
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "previous.zip"
+            path.write_bytes(original.stdout)
+
+            def check(source, expected, drawn, reused):
+                r = self.run_stage(source, *flags, "--frame-stats", "--reuse-frames", str(path))
+                self.assertEqual((r.returncode, r.stdout), (0, expected))
+                self.assertEqual(json.loads(r.stderr), dict(drawn=drawn, reused=reused))
+
+            check(typed, original.stdout, 0, 2)
+            check(updated, full.stdout, 1, 1)
+            truncated = original.stdout[:-12]
+            path.write_bytes(truncated)
+            check(updated, full.stdout, 2, 0)
+            # Re-zip an entry with a valid CRC, bad data, and unchanged length.
+            with zipfile.ZipFile(io.BytesIO(original.stdout)) as prev, zipfile.ZipFile(path, "w") as stale:
+                for entry in prev.infolist():
+                    data = prev.read(entry)
+                    if entry.filename == "frames/scene-b.ppm":
+                        data = data[:-1] + bytes([data[-1] ^ 1])
+                    stale.writestr(entry, data)
+            check(typed, original.stdout, 1, 1)
+            path.unlink()
+            check(typed, original.stdout, 2, 0)
+
     def test_same_content_but_distinct_scene(self):
         r = self.run_stage(self.source)
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "本番の一言\n".encode() * 3, b""))

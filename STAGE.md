@@ -76,3 +76,21 @@ v2マニフェストは従来の項目に `timeline` を追加する。内訳は
 音声、画面上の再生は行わない。
 
 この例では3フレームが scene-a → scene-b → scene-a の順になり、PPMは2枚だけ。
+
+### 場面フレームの明示的な再利用（任意）
+
+```sh
+python -m akilang stage --frames --fps 4/1 --duration-ms 750 examples/stage-timeline.aki > first.zip
+python -m akilang stage --frames --fps 4/1 --duration-ms 750 --reuse-frames first.zip --frame-stats examples/stage-timeline.aki > second.zip
+```
+
+16×16 単色 PPM を場面ID単位で再利用する。旧ZIPのv1/v2マニフェストと
+寸法を検査し、現行IDの画像について、ヘッダー・バイト数・全画素が現行色に
+一致する場合のみ再利用する。現行の時間・参照計画は毎回新規作成し、
+同じ入力なら再利用の有無で出力ZIPは変わらない。
+旧ZIPは4 MiB、マニフェストは3 MiB、画像は256件まで。非圧縮の既定形式のみ
+読み、展開先へのファイル作成はしない。欠落・構造不正なZIPは無視し、
+色やPPMヘッダーが現行の契約と異なる画像はその場面だけ再作成する。
+`--frame-stats` は `{"drawn":0,"reused":2}` のように、表示コマ数では
+なく場面画像数を成功時に標準エラーへ返す。
+この試作は画像再生成の省略を示すもので、速度向上は未測定。

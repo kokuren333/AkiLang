@@ -179,7 +179,11 @@ def main(argv):
     output.add_argument("--frames", action="store_true", help="RGBフレーム試験用ZIPを標準出力に書く")
     p.add_argument("--fps", metavar="P/Q", help="固定フレームレート（整数比）")
     p.add_argument("--duration-ms", metavar="N", help="明示的な尺（ミリ秒、終了時刻を含まない）")
+    p.add_argument("--reuse-frames", metavar="ZIP", help="既存の場面フレームを検査し、同じものを再利用")
+    p.add_argument("--frame-stats", action="store_true", help="描画・再利用件数を標準エラーへ出す")
     args = p.parse_args(argv)
+    if (args.reuse_frames is not None or args.frame_stats) and not args.frames:
+        p.error("--reuse-frames と --frame-stats は --frames 専用です")
     if args.fps is not None or args.duration_ms is not None:
         if not args.frames or args.fps is None or args.duration_ms is None:
             p.error("--fps と --duration-ms は --frames と共に指定してください")
@@ -201,9 +205,14 @@ def main(argv):
                              separators=(",", ":")))
         elif args.frames:
             from .frames import bundle
-            sys.stdout.buffer.write(bundle(bodies, spans, lambda msg: _err(args.file, 0, msg),
-                                           fps=args.fps, duration_ms=args.duration_ms))
+            stats = {} if args.frame_stats else None
+            result = bundle(bodies, spans, lambda msg: _err(args.file, 0, msg),
+                            fps=args.fps, duration_ms=args.duration_ms,
+                            reuse=args.reuse_frames, stats=stats)
+            sys.stdout.buffer.write(result)
             sys.stdout.buffer.flush()
+            if stats is not None:
+                print(json.dumps(stats, separators=(",", ":")), file=sys.stderr)
         else:
             for span in spans:
                 for _ in range(span.count):
